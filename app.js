@@ -126,11 +126,6 @@
     keepAwake();
   }
 
-  function setLocked(locked) {
-    $('shield').hidden = !locked;
-    $('bar').style.visibility = locked ? 'hidden' : 'visible';
-  }
-
   $('url').addEventListener('input', () => { stage = 'grid'; update(); save(); });
   // Browsers only allow fullscreen from a touch, so a direct link gets it on the first tap.
   function goFullscreen() {
@@ -139,10 +134,9 @@
   }
   $('show').addEventListener('click', () => { goFullscreen(); openDraw(); });
   $('draw').addEventListener('pointerup', (e) => {
-    if (!e.target.closest('#back, #shield')) goFullscreen();
+    if (!e.target.closest('#back')) goFullscreen();
     if (!wakeLock || wakeLock.released) keepAwake(); // some browsers also want a touch for this
   });
-  // Also after Lock: the screen size has just changed and the paper isn't on it yet.
   document.addEventListener('fullscreenchange', () => { if (!$('draw').hidden) render(); });
   $('back').addEventListener('click', () => {
     $('draw').hidden = true;
@@ -155,33 +149,6 @@
   for (const name of ['grid', 'cells']) {
     $(`stage-${name}`).addEventListener('click', () => { stage = name; render(); });
   }
-  $('lock').addEventListener('click', () => setLocked(true));
-
-  // Unlock: both corner circles held together for 1.5 s. A resting palm or pen can't do that.
-  const held = new Map();
-  let unlockTimer = null;
-  function checkCorners() {
-    const on = new Set(held.values());
-    $('c1').classList.toggle('on', on.has('c1'));
-    $('c2').classList.toggle('on', on.has('c2'));
-    if (on.has('c1') && on.has('c2')) {
-      unlockTimer = unlockTimer || setTimeout(() => {
-        held.clear();
-        checkCorners();
-        setLocked(false);
-      }, 1500);
-    } else {
-      clearTimeout(unlockTimer);
-      unlockTimer = null;
-    }
-  }
-  $('shield').addEventListener('pointerdown', (e) => {
-    if (e.target.classList.contains('corner')) held.set(e.pointerId, e.target.id);
-    checkCorners();
-  });
-  for (const type of ['pointerup', 'pointercancel']) {
-    window.addEventListener(type, (e) => { held.delete(e.pointerId); checkCorners(); });
-  }
   for (const type of ['touchstart', 'touchmove', 'contextmenu', 'dblclick']) {
     $('draw').addEventListener(type, (e) => {
       // Buttons need their touch events to produce clicks.
@@ -189,17 +156,8 @@
     }, { passive: false });
   }
 
-  // While locked the picture stays put, unless it would no longer be fully visible.
   function refit() {
-    if ($('draw').hidden) return;
-    if (!$('shield').hidden) {
-      const box = $('canvas').getBoundingClientRect();
-      const view = window.visualViewport;
-      const left = view ? view.offsetLeft : 0, top = view ? view.offsetTop : 0;
-      const width = view ? view.width : window.innerWidth, height = view ? view.height : window.innerHeight;
-      if (box.left >= left - 1 && box.top >= top - 1 && box.right <= left + width + 1 && box.bottom <= top + height + 1) return;
-    }
-    render();
+    if (!$('draw').hidden) render();
   }
   window.addEventListener('resize', refit);
   if (window.visualViewport) {
