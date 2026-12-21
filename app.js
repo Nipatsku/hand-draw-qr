@@ -1,7 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const KEY = 'qr-handdraw';
-  const ECC = 'Q'; // tolerates about 25% damage
   let code = null; // verified code, or null
   let stage = 'grid'; // 'grid' (draw first) or 'cells'
   let wakeLock = null;
@@ -17,17 +16,15 @@
   function update() {
     const text = $('url').value.trim();
     code = null;
-    $('status').textContent = '';
+    let problem = '';
     if (text) {
       try {
-        const c = QR.encode(text, ECC);
-        // Never show a code that doesn't read back as exactly this text.
-        if (QR.verify(text, c.modules)) code = c;
-        else $('status').textContent = 'This code failed verification.';
+        code = QR.make(text);
       } catch (e) {
-        $('status').textContent = 'Too long for a QR code.';
+        problem = e.message;
       }
     }
+    $('status').textContent = problem;
     $('show').disabled = !code;
   }
 

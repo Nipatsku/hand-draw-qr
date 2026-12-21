@@ -49,5 +49,23 @@
     return false;
   }
 
-  return { encode, verify };
+  // The most damage-tolerant code that fits the text and reads back exactly.
+  // Longer texts drop to a lower error correction level instead of failing.
+  function make(text) {
+    const bytes = new TextEncoder().encode(text).length;
+    const max = 2953; // largest QR code, level L
+    if (bytes > max) throw new Error(`Too long: ${bytes} bytes. A QR code holds at most ${max}.`);
+    let problem = 'the code did not read back as your text';
+    for (const ecc of ['Q', 'M', 'L']) {
+      try {
+        const code = encode(text, ecc);
+        if (verify(text, code.modules)) return { ...code, ecc };
+      } catch (e) {
+        problem = e.message || String(e);
+      }
+    }
+    throw new Error(`Could not make a code from ${bytes} bytes: ${problem}`);
+  }
+
+  return { encode, verify, make };
 });
