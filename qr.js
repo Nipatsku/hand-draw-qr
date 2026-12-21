@@ -49,21 +49,5 @@
     return false;
   }
 
-  // Splits the code into equally sized screen windows of at most `maxCells` new
-  // cells per side. Every window also repeats one row/column before its own
-  // cells, which the user lines up with what is already on paper.
-  function tiles(size, maxCells) {
-    const n = Math.ceil(size / maxCells);
-    const bounds = Array.from({ length: n + 1 }, (_, i) => Math.round((i * size) / n));
-    const span = Math.max(...bounds.slice(1).map((b, i) => b - bounds[i]));
-    const list = [];
-    for (let j = 0; j < n; j++) {
-      for (let i = 0; i < n; i++) {
-        list.push({ col: bounds[i], row: bounds[j], cols: bounds[i + 1] - bounds[i], rows: bounds[j + 1] - bounds[j] });
-      }
-    }
-    return { perSide: n, span, list };
-  }
-
-  return { encode, verify, tiles };
+  return { encode, verify };
 });

@@ -11,22 +11,23 @@
   html, body { margin: 0; background: #fff; color: #000; font: 16px/1.4 system-ui, sans-serif; overscroll-behavior: none; }
   [hidden] { display: none !important; }
   #setup { max-width: 32rem; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 1.3rem; }
-  textarea, select, button { font: inherit; }
-  textarea, select { width: 100%; padding: 10px; border: 1px solid #888; border-radius: 8px; background: #fff; color: #000; }
-  label { display: block; margin: 14px 0 4px; font-weight: 600; }
+  textarea, button { font: inherit; }
+  textarea { width: 100%; padding: 10px; border: 1px solid #888; border-radius: 8px; background: #fff; color: #000; }
   button { padding: 10px 16px; border: 1px solid #555; border-radius: 8px; background: #eee; color: #000; }
   button:disabled { opacity: .4; }
-  .primary { width: 100%; margin-top: 18px; background: #000; color: #fff; }
-  #status { margin: 12px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
-  #status.bad { color: #b00020; font-weight: 600; }
-  li { margin-bottom: 6px; }
+  #show { width: 100%; background: #000; color: #fff; }
+  #status { min-height: 1.4em; margin: 8px 0; color: #b00020; }
 
-  #draw { position: fixed; inset: 0; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #draw { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: #fff; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #area { flex: 1; position: relative; min-width: 0; min-height: 0; }
   #canvas { position: absolute; }
-  #bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); text-align: center; background: #fff; }
-  #bar .row { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
-  #info { font-size: .85rem; }
+  #bar { padding: 4px 4px calc(72px + env(safe-area-inset-bottom)); text-align: center; }
+  #bar .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+  #bar button { padding: 8px 12px; }
+  @media (orientation: landscape) {
+    #draw { flex-direction: row; }
+    #bar { width: 170px; padding-bottom: 72px; align-self: center; }
+  }
   button[aria-pressed="true"] { background: #000; color: #fff; }
   #shield { position: absolute; inset: 0; touch-action: none; }
   .corner { position: absolute; width: 56px; height: 56px; border: 3px dashed #999; border-radius: 50%; }
@@ -39,62 +40,25 @@
 <body>
 
 <main id="setup">
-  <h1>QR hand-draw helper</h1>
-  <label for="url">Link or text</label>
-  <textarea id="url" rows="3" placeholder="https://..." autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-  <button id="paste" type="button">Paste from clipboard</button>
-
-  <label for="ecc">Error correction (tolerance for drawing mistakes)</label>
-  <select id="ecc">
-    <option value="L">L: about 7%</option>
-    <option value="M">M: about 15%</option>
-    <option value="Q" selected>Q: about 25% (recommended)</option>
-    <option value="H">H: about 30%</option>
-  </select>
-
-  <label for="mode">View</label>
-  <select id="mode">
-    <option value="tiles" selected>Sections: big squares, move the paper between them</option>
-    <option value="whole">Whole code on screen: small squares, never move the paper</option>
-  </select>
-
+  <textarea id="url" rows="4" placeholder="Paste link" aria-label="Link" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
   <p id="status"></p>
-  <button id="show" class="primary" type="button" disabled>Show drawing view</button>
-
-  <h2>Before you start</h2>
-  <ul>
-    <li>Turn brightness to maximum and dim the room.</li>
-    <li>Turn on rotation lock. Turn off notifications (Do Not Disturb).</li>
-    <li>Pin the screen so your hand can't leave the page: <b>Guided Access</b> (iPhone) or <b>App pinning</b> (Android).</li>
-    <li>Tape the paper or hold it firmly. Press lightly: use a soft pencil or fine felt-tip, not a ballpoint on a bare screen.</li>
-    <li><b>Stage 1, Grid:</b> draw the grid lightly in pencil, then the outlined landmarks (corner squares and dotted timing lines). Write a few row and column numbers in the margin so you can realign, and erase them later.</li>
-    <li><b>Stage 2, Squares:</b> mark a dot in every black square, check the rows, then fill them in.</li>
-    <li>Leave a blank margin at least 4 squares wide around the code. Grid lines must stay faint.</li>
-    <li>A half-drawn code won't scan, so check your rows against the numbers as you go. <b>Test-scan when done.</b></li>
-  </ul>
+  <button id="show" type="button" disabled>Draw</button>
 </main>
 
 <section id="draw" hidden>
-  <canvas id="canvas"></canvas>
+  <div id="area"><canvas id="canvas"></canvas></div>
   <div id="bar">
-    <div id="info"></div>
     <div class="row">
       <button id="stage-grid" type="button">1. Grid</button>
       <button id="stage-cells" type="button">2. Squares</button>
-    </div>
-    <div class="row" id="nav">
-      <button id="prev" type="button">&larr; Previous</button>
-      <button id="next" type="button">Next &rarr;</button>
-    </div>
-    <div class="row">
-      <button id="back" type="button">Settings</button>
-      <button id="lock" type="button"><b>Lock screen for drawing</b></button>
+      <button id="lock" type="button"><b>Lock</b></button>
+      <button id="back" type="button">Back</button>
     </div>
   </div>
   <div id="shield" hidden>
     <div class="corner" id="c1"></div>
     <div class="corner" id="c2"></div>
-    <div id="hint">Locked. Hold both circles to unlock.</div>
+    <div id="hint">Hold both circles to unlock</div>
   </div>
 </section>
 
