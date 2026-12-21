@@ -26,6 +26,16 @@
     }
     $('status').textContent = problem;
     $('show').disabled = !code;
+    share(code ? text : '');
+  }
+
+  // Keeps the address bar as a direct link to the current code, ready to copy.
+  // A page opened with #url= stays in that form, which is never sent to the server.
+  function share(text) {
+    const mark = location.hash.startsWith('#url=') ? '#' : '?';
+    try {
+      history.replaceState(null, '', location.pathname + (text ? `${mark}url=${encodeURIComponent(text)}` : ''));
+    } catch (e) { /* unencodable text or a browser limit: the app works without it */ }
   }
 
   // The whole code, always, inside the part of the screen that is really visible.
