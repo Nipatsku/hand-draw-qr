@@ -132,11 +132,18 @@
   }
 
   $('url').addEventListener('input', () => { stage = 'grid'; update(); save(); });
-  $('show').addEventListener('click', () => {
+  // Browsers only allow fullscreen from a touch, so a direct link gets it on the first tap.
+  function goFullscreen() {
     const el = document.documentElement;
-    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    openDraw();
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  }
+  $('show').addEventListener('click', () => { goFullscreen(); openDraw(); });
+  $('draw').addEventListener('pointerup', (e) => {
+    if (!e.target.closest('#back, #shield')) goFullscreen();
+    if (!wakeLock || wakeLock.released) keepAwake(); // some browsers also want a touch for this
   });
+  // Also after Lock: the screen size has just changed and the paper isn't on it yet.
+  document.addEventListener('fullscreenchange', () => { if (!$('draw').hidden) render(); });
   $('back').addEventListener('click', () => {
     $('draw').hidden = true;
     $('setup').hidden = false;
@@ -212,6 +219,22 @@
     $('url').value = saved.url || '';
     stage = saved.stage || 'grid';
   }
+  // Direct link: ?url=... (or #url=...) opens straight on the code. Everything
+  // after "url=" belongs to the text, so an unencoded link keeps its own & and #.
+  function linked() {
+    const match = location.href.match(/[?#]url=(.*)$/);
+    if (!match) return null;
+    const raw = match[1];
+    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return raw; // not encoded: take as is
+    try { return decodeURIComponent(raw); } catch (e) { return raw; }
+  }
+
+  const link = linked();
+  if (link) {
+    // A reload keeps the stage you were on; a new link starts on the code itself.
+    if (!saved || saved.url !== link) stage = 'cells';
+    $('url').value = link;
+  }
   update();
-  if (saved && saved.drawing) openDraw();
+  if (link || (saved && saved.drawing)) openDraw();
 })();
