@@ -3,9 +3,11 @@
   const KEY = 'qr-handdraw';
   let code = null; // verified code, or null
   let stage = 'grid'; // 'grid' (draw first) or 'cells'
+  let hidden = false; // opened from a hidden link: the text is never shown or stored
   let wakeLock = null;
 
   function save() {
+    if (hidden) return;
     try {
       localStorage.setItem(KEY, JSON.stringify({
         url: $('url').value, stage, drawing: !$('draw').hidden,
@@ -13,19 +15,22 @@
     } catch (e) { /* storage blocked: only the restore-after-reload is lost */ }
   }
 
+  // Builds the verified code for `text`. Returns '' or the reason it failed.
+  function build(text) {
+    code = null;
+    if (!text) return '';
+    try {
+      code = QR.make(text);
+      return '';
+    } catch (e) {
+      return e.message;
+    }
+  }
+
   function update() {
     const text = $('url').value.trim();
-    code = null;
-    let problem = '';
-    if (text) {
-      try {
-        code = QR.make(text);
-      } catch (e) {
-        problem = e.message;
-      }
-    }
-    $('status').textContent = problem;
-    $('show').disabled = !code;
+    $('status').textContent = build(text);
+    $('show').disabled = $('hide').disabled = !code;
     share(code ? text : '');
   }
 
@@ -142,6 +147,16 @@
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
   }
+  $('hide').addEventListener('click', async () => {
+    const link = `${location.href.split(/[?#]/)[0]}?h=${QR.seal($('url').value.trim())}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      $('hide').textContent = 'Copied';
+      setTimeout(() => { $('hide').textContent = 'Copy hidden link'; }, 2000);
+    } catch (e) {
+      window.prompt('Copy this hidden link', link); // clipboard blocked
+    }
+  });
   $('show').addEventListener('click', () => { goFullscreen(); openDraw(); });
   $('draw').addEventListener('pointerup', (e) => {
     if (!e.target.closest('#back')) goFullscreen();
@@ -180,13 +195,34 @@
     if (document.visibilityState === 'visible' && !$('draw').hidden) keepAwake();
   });
 
-  // Restore after an accidental reload.
+  // Hidden link (?h=): straight to the drawing, with no way to see or store the text.
+  const sealed = location.href.match(/^[^?#]*[?#]h=([A-Za-z0-9_-]*)$/);
   let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* ignore */ }
+  if (sealed) {
+    hidden = true;
+    $('back').hidden = true;
+    let problem = '';
+    try {
+      problem = build(QR.unseal(sealed[1]));
+    } catch (e) {
+      problem = 'This link is damaged or incomplete.';
+    }
+    if (problem) {
+      $('url').hidden = $('show').hidden = $('hide').hidden = true;
+      $('status').textContent = problem;
+    } else {
+      stage = 'cells';
+      openDraw();
+    }
+  } else {
+    // Restore after an accidental reload.
+    try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* ignore */ }
+  }
   if (saved) {
     $('url').value = saved.url || '';
     stage = saved.stage || 'grid';
   }
+
   // Direct link: ?url=... (or #url=...) opens straight on the code. Everything
   // after "url=" belongs to the text, so an unencoded link keeps its own & and #.
   function linked() {
@@ -197,12 +233,14 @@
     try { return decodeURIComponent(raw); } catch (e) { return raw; }
   }
 
-  const link = linked();
+  const link = hidden ? null : linked();
   if (link) {
     // A reload keeps the stage you were on; a new link starts on the code itself.
     if (!saved || saved.url !== link) stage = 'cells';
     $('url').value = link;
   }
-  update();
-  if (link || (saved && saved.drawing)) openDraw();
+  if (!hidden) {
+    update();
+    if (link || (saved && saved.drawing)) openDraw();
+  }
 })();

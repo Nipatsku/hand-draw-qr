@@ -67,5 +67,47 @@
     throw new Error(`Could not make a code from ${bytes} bytes: ${problem}`);
   }
 
-  return { encode, verify, make };
+  // Scrambling for hidden links. This keeps the text from being read off the link
+  // at a glance; it is not encryption, since the page itself has to unscramble it.
+  function fnv(bytes) {
+    let h = 0x811c9dc5;
+    for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+    return h;
+  }
+  function keystream(salt) {
+    let a = fnv([...salt, 104, 100, 113]);
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 24) & 255;
+    };
+  }
+  const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  // text -> URL-safe string: random salt, then checksum + text scrambled with a salt-based stream.
+  function seal(text) {
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(4)));
+    const data = Array.from(new TextEncoder().encode(text));
+    const sum = fnv(data);
+    const body = [sum >>> 24, (sum >>> 16) & 255, (sum >>> 8) & 255, sum & 255, ...data];
+    const next = keystream(salt);
+    return b64([...salt, ...body.map((b) => b ^ next())]);
+  }
+
+  // Throws unless the string is exactly what seal() produced.
+  function unseal(sealed) {
+    if (!/^[A-Za-z0-9_-]{9,}$/.test(sealed)) throw new Error('damaged');
+    const bin = atob(sealed.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Array.from(bin, (c) => c.charCodeAt(0));
+    const salt = bytes.slice(0, 4);
+    const next = keystream(salt);
+    const body = bytes.slice(4).map((b) => b ^ next());
+    const data = body.slice(4);
+    const sum = ((body[0] << 24) | (body[1] << 16) | (body[2] << 8) | body[3]) >>> 0;
+    if (fnv(data) !== sum) throw new Error('damaged');
+    return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(data));
+  }
+
+  return { encode, verify, make, seal, unseal };
 });
