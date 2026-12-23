@@ -142,10 +142,14 @@
   }
 
   $('url').addEventListener('input', () => { stage = 'grid'; update(); save(); });
-  // Browsers only allow fullscreen from a touch, so a direct link gets it on the first tap.
-  function goFullscreen() {
-    const el = document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  // Browsers only allow fullscreen from a touch, so a direct link gets it on the first
+  // tap. After that the button decides, so leaving fullscreen sticks.
+  const canFullscreen = !!document.documentElement.requestFullscreen;
+  let autoFullscreen = canFullscreen;
+  function toggleFullscreen() {
+    autoFullscreen = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
   }
   $('hide').addEventListener('click', async () => {
     const link = `${location.href.split(/[?#]/)[0]}?h=${QR.seal($('url').value.trim())}`;
@@ -157,12 +161,20 @@
       window.prompt('Copy this hidden link', link); // clipboard blocked
     }
   });
-  $('show').addEventListener('click', () => { goFullscreen(); openDraw(); });
+  $('full').hidden = !canFullscreen; // e.g. iPhone Safari has no page fullscreen
+  $('show').addEventListener('click', () => {
+    if (autoFullscreen) toggleFullscreen();
+    openDraw();
+  });
+  $('full').addEventListener('click', toggleFullscreen);
   $('draw').addEventListener('pointerup', (e) => {
-    if (!e.target.closest('#back')) goFullscreen();
+    if (autoFullscreen && !e.target.closest('#back, #full')) toggleFullscreen();
     if (!wakeLock || wakeLock.released) keepAwake(); // some browsers also want a touch for this
   });
-  document.addEventListener('fullscreenchange', () => { if (!$('draw').hidden) render(); });
+  document.addEventListener('fullscreenchange', () => {
+    $('full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+    if (!$('draw').hidden) render();
+  });
   $('back').addEventListener('click', () => {
     $('draw').hidden = true;
     $('setup').hidden = false;
